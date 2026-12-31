@@ -583,21 +583,31 @@
         async function syncFromRealtimeDB() {
             const badge = document.getElementById('rtdb-sync-badge');
             try {
-                const res = await fetch(`${APPS_SCRIPT_URL}?action=list_stores`);
+                const res = await fetch(`${APPS_SCRIPT_URL}?action=list_stores&_t=${Date.now()}`, {
+                    cache: 'no-store'
+                });
                 if (!res.ok) throw new Error('Proxy read failed');
                 const payload = await res.json();
                 if (!payload || payload.ok === false) throw new Error('Proxy payload error');
-                const data = payload.stores;
+
                 rtdbConnected = true;
                 if (badge) {
                     badge.textContent = 'متصل بالسحابة';
                     badge.className = 'text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40';
                 }
+
+                const data = payload.stores;
                 if (data && typeof data === 'object') {
                     stores = Object.keys(data).map((k) => ({ id: k, ...data[k] }));
-                    saveLocalState();
-                    renderStores();
                 }
+
+                if (payload.settings && typeof payload.settings === 'object') {
+                    appSettings = { ...appSettings, ...payload.settings };
+                    updatePricingUI();
+                }
+
+                saveLocalState();
+                renderStores();
             } catch (_) {
                 rtdbConnected = false;
                 if (badge) badge.textContent = 'محلي فقط';
@@ -1082,6 +1092,7 @@
                 adminPassword: ADMIN_PASSWORD,
                 settings: appSettings
             });
+            await syncFromRealtimeDB();
             showToast('تم حفظ الإعدادات.', 'success');
         }
 
